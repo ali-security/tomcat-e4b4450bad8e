@@ -212,8 +212,9 @@ public class LoadBalancerDrainingValve extends ValveBase {
             String uri = request.getRequestURI();
             String sessionURIParamName = SessionConfig.getSessionUriParamName(request.getContext());
             if (uri.contains(";" + sessionURIParamName + "=")) {
-                uri = uri.replaceFirst(";" + sessionURIParamName + "=[^&?]*", "");
+                uri = uri.replaceFirst(";" + sessionURIParamName + "=[^;/]*", "");
             }
+            uri = collapseLeadingSlashes(uri);
 
             String queryString = request.getQueryString();
 
@@ -228,5 +229,21 @@ public class LoadBalancerDrainingValve extends ValveBase {
         } else {
             getNext().invoke(request, response);
         }
+    }
+
+    /*
+     * Collapse any run of leading '/' and '\\' characters to a single '/'. Browsers treat '\\' as '/' so a Location
+     * such as //host or /\\host would otherwise be followed as a protocol-relative redirect to another host.
+     */
+    private static String collapseLeadingSlashes(String s) {
+        final int len = s.length();
+        int i = 0;
+        while (i < len && (s.charAt(i) == '/' || s.charAt(i) == '\\')) {
+            i++;
+        }
+        if (i == 0 || i == 1 && s.charAt(0) == '/') {
+            return s;
+        }
+        return "/" + s.substring(i);
     }
 }
